@@ -14,7 +14,7 @@ export function linkSecretConfigured(): boolean {
 }
 
 export function assertLinkSecret() {
-  if (!linkSecretConfigured() && getAuthMode() !== "demo") {
+  if (!linkSecretConfigured()) {
     throw new Error("REGISTRATION_LINK_SECRET (32+ characters) must be configured to issue attendee links.");
   }
 }
@@ -23,8 +23,6 @@ export function accessKeyFor(registration: Pick<Registration, "id" | "metadata">
   if (linkSecretConfigured()) {
     return createHmac("sha256", process.env.REGISTRATION_LINK_SECRET!).update(`registration:${registration.id}`).digest("base64url").slice(0, 32);
   }
-  const stored = registration.metadata?.accessKey;
-  if (typeof stored === "string" && getAuthMode() === "demo") return stored;
   assertLinkSecret();
   return "";
 }

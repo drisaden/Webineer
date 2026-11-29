@@ -41,10 +41,10 @@ export function DashboardOverview({ data }: { data: DashboardOverviewData }) {
         </section>
 
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Total Webinars" value={String(stats.totalWebinars)} change={data.demo ? "12%" : undefined} tone="info" />
-          <StatCard label="Total Registrations" value={String(stats.totalRegistrations)} change={data.demo ? "18%" : undefined} tone="success" />
-          <StatCard label="Total Attendees" value={String(stats.totalAttendees)} change={data.demo ? "10%" : undefined} tone="default" />
-          <StatCard label="Average Attendance Rate" value={stats.attendanceRate === null ? "—" : `${stats.attendanceRate}%`} change={data.demo ? "8%" : undefined} tone="info" />
+          <StatCard label="Total Webinars" value={String(stats.totalWebinars)} tone="info" />
+          <StatCard label="Total Registrations" value={String(stats.totalRegistrations)} tone="success" />
+          <StatCard label="Total Attendees" value={String(stats.totalAttendees)} tone="default" />
+          <StatCard label="Average Attendance Rate" value={stats.attendanceRate === null ? "—" : `${stats.attendanceRate}%`} tone="info" />
         </section>
 
         <section className="grid gap-6 xl:grid-cols-[1.6fr_0.9fr]">
@@ -98,7 +98,7 @@ export function DashboardOverview({ data }: { data: DashboardOverviewData }) {
             <Card className="glass-panel p-5">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg">Recent activity</h3>
-                <Badge label={data.demo ? "Live" : "Latest"} tone="success" />
+                <Badge label="Latest" tone="success" />
               </div>
               <div className="mt-4 space-y-3">
                 {activities.length === 0 && <p className="text-sm text-secondaryText">No activity yet. Registrations will appear here.</p>}

@@ -30,17 +30,6 @@ export interface SettingsData {
 }
 
 export async function getSettingsData(): Promise<SettingsData | null> {
-  if (getAuthMode() === "demo") {
-    return {
-      mode: "demo",
-      profile: { name: "Avery Morgan", title: "Product Marketing Lead", email: "avery@northstarstudio.co" },
-      organization: { id: "ws_001", name: "Northstar Studio", timezone: "America/New_York", slug: "northstar-studio" },
-      role: "OWNER",
-      canManageSettings: false,
-      canManageMembers: false,
-      members: [{ userId: "usr_001", name: "Avery Morgan", email: "avery@northstarstudio.co", role: "OWNER", status: "ACTIVE", isSelf: true }],
-    };
-  }
   const app = await getAppSession();
   if (!app) return null;
   const db = getPrisma();

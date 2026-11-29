@@ -2,6 +2,7 @@ import { escapeHtml } from "@/lib/webinar-workflow/email-render";
 import { button, fallbackLink, renderLayout } from "@/server/email/layout";
 import { queueAndDeliver, type QueueResult } from "@/server/email/outbox";
 import { ticketNumber } from "@/lib/support/types";
+import { formatMailboxAddress } from "@/server/email/smtp";
 import { supportContact } from "./config";
 
 const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
@@ -32,7 +33,8 @@ export function sendTicketReceived(t: TicketRef, kind: "EMAIL" | "CALLBACK" | "C
     contentHtml: `<p style="margin:0 0 14px;">Hi ${escapeHtml(firstName(t.requesterName))},</p><p style="margin:0 0 14px;">${escapeHtml(intro)}</p><p style="margin:0 0 6px;font-size:13px;color:#64748B;">Your message (${escapeHtml(ref)}):</p>${quote(details.message)}${link ? button(link, "View your conversation") + fallbackLink(link) : ""}`,
   });
   const text = `Hi ${firstName(t.requesterName)},\n\n${intro}\n\nYour message (${ref}):\n${details.message}\n\n${link ? `View your conversation: ${link}\n\n` : ""}Reply to this email to add more details.`;
-  return queueAndDeliver({ template: "support_ticket_received", to: t.requesterEmail, toName: t.requesterName, subject: `We've received your request (${ref})`, html, text, dedupeKey: `support-received:${t.id}` });
+  const replyTo = supportContact().email;
+  return queueAndDeliver({ template: "support_ticket_received", to: t.requesterEmail, toName: t.requesterName, replyTo, subject: `We've received your request (${ref})`, html, text, dedupeKey: `support-received:${t.id}` });
 }
 
 /** An agent's reply, sent when the customer isn't looking at the chat. */
@@ -45,7 +47,8 @@ export function sendAgentReply(t: TicketRef, agentName: string, message: { id: s
     contentHtml: `<p style="margin:0 0 14px;">Hi ${escapeHtml(firstName(t.requesterName))},</p><p style="margin:0 0 6px;font-size:13px;color:#64748B;">${escapeHtml(agentName)} replied to “${escapeHtml(t.subject)}”:</p>${para(message.body)}${link ? button(link, "Open the conversation") + fallbackLink(link) : ""}`,
   });
   const text = `Hi ${firstName(t.requesterName)},\n\n${agentName} replied to "${t.subject}":\n\n${message.body}\n\n${link ? `Open the conversation: ${link}\n\n` : ""}Reference ${ref}. Replying to this email reaches the support team.`;
-  return queueAndDeliver({ template: "support_agent_reply", to: t.requesterEmail, toName: t.requesterName, subject: `Re: ${t.subject} (${ref})`, html, text, dedupeKey: `support-reply:${message.id}` });
+  const replyTo = supportContact().email;
+  return queueAndDeliver({ template: "support_agent_reply", to: t.requesterEmail, toName: t.requesterName, replyTo, subject: `Re: ${t.subject} (${ref})`, html, text, dedupeKey: `support-reply:${message.id}` });
 }
 
 /** Heads-up to the support inbox about a new ticket or a customer follow-up. */
@@ -61,5 +64,6 @@ export async function sendStaffAlert(t: TicketRef, what: "new" | "follow-up", in
     contentHtml: `<p style="margin:0 0 6px;"><strong>${escapeHtml(ref)}</strong> · ${escapeHtml(info.channel)} · ${what === "new" ? "new" : "follow-up"}${info.online ? "" : " · no agent online"}</p><p style="margin:0 0 14px;">${escapeHtml(t.requesterName)} &lt;${escapeHtml(t.requesterEmail)}&gt;<br>${escapeHtml(t.subject)}</p>${info.phone ? `<p style="margin:0 0 14px;">Phone: <strong>${escapeHtml(info.phone)}</strong>${info.window ? ` (${escapeHtml(info.window)})` : ""}</p>` : ""}${quote(info.message)}${button(link, "Open in the support inbox")}`,
   });
   const text = `${ref} · ${info.channel} · ${what}\n${t.requesterName} <${t.requesterEmail}>\n${t.subject}\n${extra}\n${info.message}\n\n${link}`;
-  return queueAndDeliver({ template: "support_staff_alert", to: inbox, subject: `[${ref}] ${what === "new" ? "New" : "Follow-up"}: ${t.subject}`.slice(0, 200), html, text, dedupeKey: key });
+  const replyTo = formatMailboxAddress(t.requesterEmail, t.requesterName);
+  return queueAndDeliver({ template: "support_staff_alert", to: inbox, replyTo, subject: `[${ref}] ${what === "new" ? "New" : "Follow-up"}: ${t.subject}`.slice(0, 200), html, text, dedupeKey: key });
 }

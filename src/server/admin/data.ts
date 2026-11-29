@@ -17,7 +17,7 @@ import { SAAS_PLANS } from "@/services/billing-entitlements";
  * dataset (404 when missing, so the admin area is not discoverable).
  */
 
-const isDemo = () => getAuthMode() === "demo";
+const isDemo = () => false;
 
 async function requireAdmin(permission: AdminPermission) {
   const session = await getSessionUser();
@@ -30,7 +30,7 @@ async function requireAdmin(permission: AdminPermission) {
 }
 
 /** Non-throwing permission check (for hiding parts of a page). */
-async function adminCan(permission: AdminPermission): Promise<boolean> {
+export async function adminCan(permission: AdminPermission): Promise<boolean> {
   const session = await getSessionUser();
   try {
     await requirePlatformPermission(getPrisma(), session, permission);

@@ -877,6 +877,7 @@ model EmailLog {
   template          String
   toEmail           String      @map("to_email")
   toName            String?     @map("to_name")
+  replyTo           String?     @map("reply_to")
   subject           String
   status            EmailStatus @default(QUEUED)
   provider          String      @default("smtp")

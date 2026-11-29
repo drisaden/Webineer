@@ -127,6 +127,27 @@ a {
   transition: all 0.2s ease;
 }
 
+/* Animated underline for text links (<a> and Next.js <Link>), excluding button-shaped/card/pill links. */
+a[href]:not([data-button-link]):not([class*="rounded-"]):not([class*="bg-"]):not([class*="border"]):not([class*="block"]) {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1.5px;
+  transition: background-size 0.22s ease, color 0.2s ease;
+}
+
+a[href]:not([data-button-link]):not([class*="rounded-"]):not([class*="bg-"]):not([class*="border"]):not([class*="block"]):hover,
+a[href]:not([data-button-link]):not([class*="rounded-"]):not([class*="bg-"]):not([class*="border"]):not([class*="block"]):focus-visible {
+  background-size: 100% 1.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a[href]:not([data-button-link]):not([class*="rounded-"]):not([class*="bg-"]):not([class*="border"]):not([class*="block"]) {
+    transition: none;
+  }
+}
+
 /* In the components layer so utility classes on the same element (e.g. pl-10 for a leading icon)
    take precedence over these defaults instead of being overridden by them. */
 @layer components {

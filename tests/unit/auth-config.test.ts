@@ -41,11 +41,11 @@ describe("auth mode", () => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJ...";
     assert.equal(getAuthMode(), "supabase");
   });
-  test("demo mode only when explicitly enabled", () => {
+  test("demo mode never activates even when NEXT_PUBLIC_DEMO_MODE is set", () => {
     clear();
     assert.equal(getAuthMode(), "unconfigured");
     process.env.NEXT_PUBLIC_DEMO_MODE = "true";
-    assert.equal(getAuthMode(), "demo");
+    assert.equal(getAuthMode(), "unconfigured");
   });
   test("demo mode can never activate on any Vercel deployment (production or preview)", () => {
     for (const env of [{ VERCEL_ENV: "production" }, { VERCEL_ENV: "preview" }, { VERCEL: "1" }]) {

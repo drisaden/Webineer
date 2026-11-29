@@ -25,9 +25,6 @@ export function viewerFromSession(app: AppSession): Viewer {
 
 export async function getViewer(): Promise<Viewer | null> {
   const mode = getAuthMode();
-  if (mode === "demo") {
-    return { name: mockUser.name, email: mockUser.email, organizationId: mockWorkspace.id, organizationName: mockWorkspace.name, organizations: [{ id: mockWorkspace.id, name: mockWorkspace.name }], mode: "demo", isPlatformAdmin: true };
-  }
   if (mode !== "supabase") return null;
   const app = await getAppSession();
   return app ? viewerFromSession(app) : null;

@@ -2,26 +2,28 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PlayCircle } from "lucide-react";
-import type { PreviewSource } from "@/lib/webinar-workflow/preview";
+import { calculatePreviewLimitSeconds, formatPreviewDuration, type PreviewSource } from "@/lib/webinar-workflow/preview";
 
 /* Minimal shapes of the two third-party player APIs we use (loaded from their own CDNs on demand). */
 interface YouTubePlayer {
   getDuration(): number;
   getCurrentTime(): number;
+  seekTo?(seconds: number, allowSeekAhead: boolean): void;
   pauseVideo(): void;
   destroy(): void;
 }
 interface YouTubeApi {
   Player: new (
     el: HTMLElement,
-    options: { videoId: string; host?: string; playerVars?: Record<string, number | string>; events?: { onReady?: () => void; onStateChange?: (event: { data: number }) => void } },
+    options: { videoId: string; host?: string; playerVars?: Record<string, number | string>; events?: { onReady?: () => void; onStateChange?: (event: { data: number }) => void; onError?: () => void } },
   ) => YouTubePlayer;
 }
 interface VimeoPlayer {
   getDuration(): Promise<number>;
+  setCurrentTime?(seconds: number): Promise<number>;
   pause(): Promise<void>;
   destroy(): Promise<void>;
-  on(event: "timeupdate", handler: (data: { seconds: number }) => void): void;
+  on(event: "timeupdate" | "seeked", handler: (data: { seconds: number }) => void): void;
 }
 interface VimeoApi {
   Player: new (el: HTMLElement, options: { id: number; byline?: boolean; title?: boolean; portrait?: boolean; dnt?: boolean }) => VimeoPlayer;
@@ -79,10 +81,12 @@ export function PreviewPlayer({ source, title, ctaHref = "#register", ctaLabel =
   const videoRef = useRef<HTMLVideoElement>(null);
   const [finished, setFinished] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [durationSeconds, setDurationSeconds] = useState<number | null>(null);
   const limited = source.percent < 100;
   const kind = source.kind;
   const percent = source.percent;
   const videoId = source.kind === "file" ? "" : source.videoId;
+  const limitSeconds = durationSeconds !== null ? calculatePreviewLimitSeconds(durationSeconds, percent) : null;
 
   useEffect(() => {
     if (finished || kind === "file") return;
@@ -99,22 +103,40 @@ export function PreviewPlayer({ source, title, ctaHref = "#register", ctaLabel =
         .then((YT) => {
           if (cancelled) return;
           let timer: number | undefined;
+          const enforceLimit = (player: YouTubePlayer) => {
+            const duration = player.getDuration();
+            if (duration > 0 && Number.isFinite(duration)) {
+              setDurationSeconds(duration);
+              const limit = calculatePreviewLimitSeconds(duration, percent);
+              if (limited && limit !== null && player.getCurrentTime() >= limit) {
+                player.seekTo?.(limit, true);
+                player.pauseVideo();
+                setFinished(true);
+              }
+            }
+          };
           const player = new YT.Player(holder, {
             videoId,
             host: "https://www.youtube-nocookie.com",
             playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
             events: {
+              onReady: () => {
+                if (cancelled) return;
+                const d = player.getDuration();
+                if (d > 0 && Number.isFinite(d)) setDurationSeconds(d);
+              },
+              onError: () => {
+                if (!cancelled) setFailed(true);
+              },
               onStateChange: (event) => {
-                // 0 = ended, 1 = playing
+                // 0 = ended, 1 = playing, 3 = buffering
                 if (event.data === 0) setFinished(true);
-                if (event.data !== 1 || !limited || timer) return;
-                timer = window.setInterval(() => {
-                  const duration = player.getDuration();
-                  if (duration > 0 && player.getCurrentTime() >= (duration * percent) / 100) {
-                    player.pauseVideo();
-                    setFinished(true);
+                if ((event.data === 1 || event.data === 3) && limited) {
+                  enforceLimit(player);
+                  if (!timer) {
+                    timer = window.setInterval(() => enforceLimit(player), 200);
                   }
-                }, 400);
+                }
               },
             },
           });
@@ -134,13 +156,31 @@ export function PreviewPlayer({ source, title, ctaHref = "#register", ctaLabel =
           if (cancelled || !window.Vimeo) return;
           const player = new window.Vimeo.Player(holder, { id: Number(videoId), byline: false, title: false, portrait: false, dnt: true });
           let duration = 0;
-          void player.getDuration().then((d) => (duration = d));
-          player.on("timeupdate", ({ seconds }) => {
-            if ((limited && duration > 0 && seconds >= (duration * percent) / 100) || (duration > 0 && seconds >= duration - 0.3)) {
+          void player
+            .getDuration()
+            .then((d) => {
+              if (cancelled) return;
+              if (!Number.isFinite(d) || d <= 0) {
+                if (limited) setFailed(true);
+                return;
+              }
+              duration = d;
+              setDurationSeconds(d);
+            })
+            .catch(() => {
+              if (!cancelled && limited) setFailed(true);
+            });
+          const checkLimit = (seconds: number) => {
+            if (duration <= 0) return;
+            const limit = calculatePreviewLimitSeconds(duration, percent);
+            if ((limited && limit !== null && seconds >= limit) || seconds >= duration - 0.3) {
+              if (limited && limit !== null) void player.setCurrentTime?.(limit).catch(() => undefined);
               void player.pause();
               setFinished(true);
             }
-          });
+          };
+          player.on("timeupdate", ({ seconds }) => checkLimit(seconds));
+          player.on("seeked", ({ seconds }) => checkLimit(seconds));
           cleanup = () => void player.destroy().catch(() => undefined);
         })
         .catch(() => !cancelled && setFailed(true));
@@ -153,14 +193,42 @@ export function PreviewPlayer({ source, title, ctaHref = "#register", ctaLabel =
     };
   }, [finished, limited, kind, percent, videoId]);
 
-  // Direct video files: stop at the limit and don't allow seeking past it.
-  const onTimeUpdate = () => {
+  // Direct video files: load metadata first, stop accurately at the limit, and prevent seeking past it.
+  useEffect(() => {
+    if (finished || source.kind !== "file" || !limited) return;
+    const timer = window.setInterval(() => {
+      const video = videoRef.current;
+      if (!video || video.paused || !Number.isFinite(video.duration) || video.duration <= 0) return;
+      const limit = calculatePreviewLimitSeconds(video.duration, source.percent);
+      if (limit !== null && video.currentTime >= limit) {
+        video.pause();
+        video.currentTime = limit;
+        setFinished(true);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [finished, limited, source.kind, source.percent]);
+
+  const enforceFileLimit = () => {
     const video = videoRef.current;
-    if (!video || !limited || !Number.isFinite(video.duration) || video.duration <= 0) return;
-    if (video.currentTime >= (video.duration * source.percent) / 100) {
+    if (!video || !limited) return;
+    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+    const limit = calculatePreviewLimitSeconds(video.duration, source.percent);
+    if (limit !== null && video.currentTime >= limit) {
       video.pause();
+      video.currentTime = limit;
       setFinished(true);
     }
+  };
+
+  const onLoadedMetadata = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      if (limited) setFailed(true);
+      return;
+    }
+    setDurationSeconds(video.duration);
   };
 
   return (
@@ -172,19 +240,37 @@ export function PreviewPlayer({ source, title, ctaHref = "#register", ctaLabel =
           <a href={ctaHref} className="rounded-2xl bg-[#16D6B2] px-5 py-3 text-sm font-semibold text-[#101B35]">
             {ctaLabel}
           </a>
-          <button type="button" onClick={() => setFinished(false)} className="text-xs text-white/70 underline-offset-2 hover:underline">
-            Watch the preview again
-          </button>
         </div>
       ) : failed ? (
-        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/70">The preview couldn&apos;t be loaded. You can still register below.</div>
+        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/70">
+          {limited
+            ? "Preview duration could not be detected for this video. You can still register below."
+            : "The preview couldn't be loaded. You can still register below."}
+        </div>
       ) : source.kind === "file" ? (
-        <video ref={videoRef} src={source.url} title={title} className="h-full w-full" controls playsInline preload="metadata" controlsList="nodownload" onTimeUpdate={onTimeUpdate} onEnded={() => setFinished(true)} />
+        <video
+          ref={videoRef}
+          src={source.url}
+          title={title}
+          className="h-full w-full"
+          controls={limited ? durationSeconds !== null : true}
+          playsInline
+          preload="metadata"
+          controlsList="nodownload"
+          onLoadedMetadata={onLoadedMetadata}
+          onTimeUpdate={enforceFileLimit}
+          onSeeking={enforceFileLimit}
+          onSeeked={enforceFileLimit}
+          onError={() => setFailed(true)}
+          onEnded={() => setFinished(true)}
+        />
       ) : (
         <div ref={mountRef} className="h-full w-full [&_iframe]:h-full [&_iframe]:w-full" />
       )}
       {limited && !finished && !failed && (
-        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white">Preview · first {source.percent}%</span>
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white">
+          Preview · first {source.percent}%{limitSeconds !== null ? ` (${formatPreviewDuration(limitSeconds)})` : ""}
+        </span>
       )}
     </div>
   );

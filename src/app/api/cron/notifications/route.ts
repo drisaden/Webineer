@@ -15,7 +15,6 @@ export async function GET(request: Request) {
   const auth = cronAuthorized(request);
   if (auth === null) return Response.json({ error: "CRON_SECRET is not configured." }, { status: 503 });
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (getAuthMode() === "demo") return Response.json(await runScheduledNotifications(originFromRequest(request)));
   const result = await tick({ budgetMs: 40_000 });
   return Response.json({ sent: result.succeeded, ...result });
 }

@@ -29,6 +29,7 @@ export function Button({
   if (asChild && React.isValidElement(children)) {
     const child = children as React.ReactElement<{ className?: string }>;
     return React.cloneElement(child, {
+      "data-button-link": "true",
       className: cn(classes, child.props.className),
       ...props,
     } as React.HTMLAttributes<HTMLElement>);

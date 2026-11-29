@@ -27,9 +27,12 @@ export default function HelpPage() {
               <p className="mt-1 text-sm text-secondaryText">A one-minute walkthrough of where everything lives in your workspace.</p>
             </div>
           </div>
-          <Button asChild>
+          <Button asChild className="hidden lg:inline-flex">
             <Link href="/dashboard?tour=1">Replay the tour</Link>
           </Button>
+          <p className="text-sm font-medium text-secondaryText lg:hidden">
+            Switch to desktop mode to view the welcome guide.
+          </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">

@@ -1,7 +1,15 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createDefaultWorkflowConfig } from "../../src/lib/webinar-workflow/defaults";
-import { clipPreviewSupported, isDirectVideoUrl, resolveVideoPreview, vimeoVideoId, youtubeVideoId } from "../../src/lib/webinar-workflow/preview";
+import {
+  calculatePreviewLimitSeconds,
+  clipPreviewSupported,
+  formatPreviewDuration,
+  isDirectVideoUrl,
+  resolveVideoPreview,
+  vimeoVideoId,
+  youtubeVideoId,
+} from "../../src/lib/webinar-workflow/preview";
 import { evaluateWorkflow } from "../../src/lib/webinar-workflow/validation";
 
 const config = (videoUrl: string, provider = "youtube") => {
@@ -70,5 +78,31 @@ describe("registration video preview", () => {
     assert.equal(resolveVideoPreview(c), null);
     c.registration.videoPreview.customUrl = "https://example.com/not-a-video";
     assert.equal(resolveVideoPreview(c), null);
+  });
+
+  test("calculates preview playback limit from video duration and percentage", () => {
+    // 10-minute video (600s) with 10% preview stops at 1 minute (60s)
+    assert.equal(calculatePreviewLimitSeconds(600, 10), 60);
+    assert.equal(formatPreviewDuration(60), "1:00");
+    // Other durations and percentages
+    assert.equal(calculatePreviewLimitSeconds(1800, 25), 450);
+    assert.equal(calculatePreviewLimitSeconds(120, 5), 6);
+    assert.equal(calculatePreviewLimitSeconds(90, 50), 45);
+    assert.equal(calculatePreviewLimitSeconds(0, 10), null);
+    assert.equal(calculatePreviewLimitSeconds(-10, 10), null);
+    assert.equal(calculatePreviewLimitSeconds(Number.NaN, 10), null);
+  });
+
+  test("blocks publication when clip preview duration cannot be detected or video URL is missing", () => {
+    const missingUrl = config("");
+    assert.ok(
+      evaluateWorkflow(missingUrl).sections.registration.issues.some((i) => i.field === "videoPreview" && i.severity === "error"),
+    );
+
+    const unresolvable = config("https://cdn.example.com/video.mp4", "custom_url");
+    unresolvable.registration.videoPreview = { source: "clip", clipPercent: 10, customUrl: "", durationUnresolvable: true };
+    assert.ok(
+      evaluateWorkflow(unresolvable).sections.registration.issues.some((i) => i.field === "videoPreview" && i.severity === "error"),
+    );
   });
 });

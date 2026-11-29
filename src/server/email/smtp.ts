@@ -16,6 +16,38 @@ export interface SmtpConfig {
   allowInsecure: boolean;
 }
 
+const CONTROL_CHARS = /[\x00-\x1f\x7f]/;
+const EMAIL_PATTERN = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+
+export function isValidEmailAddress(value: string | null | undefined): boolean {
+  if (!value || CONTROL_CHARS.test(value)) return false;
+  const trimmed = value.trim();
+  return trimmed.length <= 254 && EMAIL_PATTERN.test(trimmed);
+}
+
+export function parseMailboxAddress(raw: string | null | undefined): { name: string | null; address: string } | null {
+  if (!raw || CONTROL_CHARS.test(raw)) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const angleMatch = trimmed.match(/^(.*?)<([^<>]+)>$/);
+  if (angleMatch) {
+    const address = angleMatch[2].trim();
+    if (!isValidEmailAddress(address)) return null;
+    const rawName = angleMatch[1].trim().replace(/^(["'])(.*)\1$/, "$2").replace(/[<>"]/g, "").trim();
+    return { name: rawName ? rawName.slice(0, 120) : null, address: address.toLowerCase() };
+  }
+  if (!isValidEmailAddress(trimmed)) return null;
+  return { name: null, address: trimmed.toLowerCase() };
+}
+
+export function formatMailboxAddress(email: string, name?: string | null): string | null {
+  if (!isValidEmailAddress(email)) return null;
+  const address = email.trim().toLowerCase();
+  if (!name || CONTROL_CHARS.test(name)) return address;
+  const cleanName = name.trim().replace(/[<>"]/g, "").slice(0, 120).trim();
+  return cleanName ? `${cleanName} <${address}>` : address;
+}
+
 export function smtpConfig(env: Record<string, string | undefined> = process.env): SmtpConfig | null {
   // Vercel's dashboard stores values literally (a .env file strips surrounding quotes, Vercel doesn't),
   // so tolerate values pasted with their .env quotes.
@@ -32,7 +64,9 @@ export function smtpConfig(env: Record<string, string | undefined> = process.env
   // Plain-text SMTP is only for local test servers, never on any Vercel deployment.
   const local = host === "127.0.0.1" || host === "localhost";
   const allowInsecure = env.SMTP_ALLOW_INSECURE === "true" && local && !env.VERCEL && !env.VERCEL_ENV;
-  return { host, port, secure, user, pass, from, replyTo: clean(env.SMTP_REPLY_TO) || null, allowInsecure };
+  const parsedReplyTo = parseMailboxAddress(clean(env.SMTP_REPLY_TO));
+  const replyTo = parsedReplyTo ? (parsedReplyTo.name ? `${parsedReplyTo.name} <${parsedReplyTo.address}>` : parsedReplyTo.address) : null;
+  return { host, port, secure, user, pass, from, replyTo, allowInsecure };
 }
 
 let cached: { key: string; transport: Transporter } | null = null;
@@ -59,6 +93,7 @@ function transportFor(cfg: SmtpConfig): Transporter {
 export interface OutgoingMail {
   to: string;
   toName?: string | null;
+  replyTo?: string | null;
   subject: string;
   html: string;
   text: string;
@@ -69,14 +104,29 @@ export interface OutgoingMail {
 const oneLine = (v: string) => v.replace(/[\r\n]+/g, " ").trim();
 
 export async function sendMail(cfg: SmtpConfig, mail: OutgoingMail): Promise<{ messageId: string | null }> {
+  if (!isValidEmailAddress(mail.to)) {
+    throw new Error("Invalid recipient email address.");
+  }
+  const toAddress = mail.to.trim().toLowerCase();
+  let resolvedReplyTo: string | { name: string; address: string } | undefined;
+  if (mail.replyTo !== undefined && mail.replyTo !== null && mail.replyTo.trim() !== "") {
+    const parsed = parseMailboxAddress(mail.replyTo);
+    if (!parsed) throw new Error("Invalid Reply-To email address.");
+    resolvedReplyTo = parsed.name ? { name: parsed.name, address: parsed.address } : parsed.address;
+  } else if (cfg.replyTo) {
+    const parsed = parseMailboxAddress(cfg.replyTo);
+    if (parsed) {
+      resolvedReplyTo = parsed.name ? { name: parsed.name, address: parsed.address } : parsed.address;
+    }
+  }
   const info = await transportFor(cfg).sendMail({
     from: cfg.from,
-    to: mail.toName ? { name: oneLine(mail.toName).slice(0, 120), address: mail.to } : mail.to,
-    replyTo: cfg.replyTo ?? undefined,
+    to: mail.toName ? { name: oneLine(mail.toName).slice(0, 120), address: toAddress } : toAddress,
+    replyTo: resolvedReplyTo,
     subject: oneLine(mail.subject).slice(0, 250),
     html: mail.html,
     text: mail.text,
-    headers: { "X-Webineer-Message": mail.messageKey ?? "", "Auto-Submitted": "auto-generated" },
+    headers: { "X-Webineer-Message": oneLine(mail.messageKey ?? ""), "Auto-Submitted": "auto-generated" },
   });
   return { messageId: typeof info.messageId === "string" ? info.messageId : null };
 }

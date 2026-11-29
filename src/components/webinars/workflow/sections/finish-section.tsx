@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ExternalLink, Eye, Loader2, Pencil, Rocket, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -10,11 +11,19 @@ import type { WorkflowSectionKey } from "@/types";
 import { CopyField, Notice, SectionCard } from "../form-controls";
 import type { FinishProps } from "../section-types";
 import { SECTION_ICONS } from "../workflow-timeline";
+import { PostPublishModal } from "./post-publish-modal";
 
 const MODE_LABEL = { right_now: "Right now", schedule_later: "Schedule for later", always_on: "Always on" } as const;
 
 export function FinishSection({ draft, goTo, context, evaluation, onSaveDraft, onPublish, saving, publishing, publishError, justPublished }: FinishProps) {
   const published = context.status !== "draft";
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (justPublished && published) {
+      setModalOpen(true);
+    }
+  }, [justPublished, published]);
   const d = draft;
   const sessions = resolveSessions(d.schedules).filter((s) => s.status !== "cancelled");
   const yes = (v: boolean) => (v ? "On" : "Off");
@@ -88,6 +97,16 @@ export function FinishSection({ draft, goTo, context, evaluation, onSaveDraft, o
 
   return (
     <div className="space-y-5">
+      <PostPublishModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={d.configuration.title}
+        status={context.status}
+        webinarId={context.webinarId}
+        slug={context.slug}
+        registrationUrl={registrationUrl}
+        onGetEmbedCodes={() => goTo("registration")}
+      />
       {justPublished && published && (
         <section className="rounded-[1.5rem] border border-[#BFEBD9] bg-[#EAFBF5] p-5 md:p-6" aria-live="polite">
           <div className="flex items-start gap-3">

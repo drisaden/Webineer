@@ -26,7 +26,16 @@ import {
   popupEmbedSnippet,
   registrationButtonSnippet,
 } from "@/lib/webinar-workflow/embed";
-import { clampPreviewPercent, clipPreviewSupported, DEFAULT_VIDEO_PREVIEW, PREVIEW_PERCENT_MAX, PREVIEW_PERCENT_MIN } from "@/lib/webinar-workflow/preview";
+import {
+  calculatePreviewLimitSeconds,
+  clampPreviewPercent,
+  clipPreviewSupported,
+  DEFAULT_VIDEO_PREVIEW,
+  formatPreviewDuration,
+  isDirectVideoUrl,
+  PREVIEW_PERCENT_MAX,
+  PREVIEW_PERCENT_MIN,
+} from "@/lib/webinar-workflow/preview";
 import type { CustomQuestion, CustomQuestionType, VideoPreviewSettings, WebinarWorkflowConfig } from "@/types";
 import {
   CopyField,
@@ -512,6 +521,10 @@ function VideoPreviewSettingsPanel({ draft, onChange, error }: { draft: SectionP
   const preview = draft.registration.videoPreview ?? DEFAULT_VIDEO_PREVIEW;
   const mainUrl = draft.integrations.video.url.trim();
   const clipWorks = !mainUrl || clipPreviewSupported(mainUrl);
+  const directVideo = preview.source === "clip" && isDirectVideoUrl(mainUrl);
+  const percent = clampPreviewPercent(preview.clipPercent);
+  const detectedDuration = preview.detectedDurationSeconds ?? null;
+  const calculatedLimit = detectedDuration ? calculatePreviewLimitSeconds(detectedDuration, percent) : null;
   const option = (value: VideoPreviewSettings["source"], title: string, description: string) => {
     const active = preview.source === value;
     return (
@@ -540,7 +553,25 @@ function VideoPreviewSettingsPanel({ draft, onChange, error }: { draft: SectionP
         <div>
           <label htmlFor="preview-percent" className="mb-2 flex items-center justify-between text-sm font-medium text-primaryText">
             <span>How much to show</span>
-            <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[#17294B]">First {clampPreviewPercent(preview.clipPercent)}%</span>
+            <span className="flex items-center gap-2">
+              <span className="inline-flex items-center rounded-full border border-border bg-white px-2.5 py-0.5 text-xs font-semibold text-[#17294B]">
+                <input
+                  aria-label="Preview percentage"
+                  type="number"
+                  min={PREVIEW_PERCENT_MIN}
+                  max={PREVIEW_PERCENT_MAX}
+                  value={percent}
+                  onChange={(event) => onChange({ ...preview, clipPercent: clampPreviewPercent(Number(event.target.value)) })}
+                  className="w-10 bg-transparent text-right focus:outline-none"
+                />
+                <span>%</span>
+              </span>
+              {calculatedLimit !== null && detectedDuration !== null && (
+                <span className="text-xs font-normal text-secondaryText">
+                  ({formatPreviewDuration(calculatedLimit)} of {formatPreviewDuration(detectedDuration)})
+                </span>
+              )}
+            </span>
           </label>
           <input
             id="preview-percent"
@@ -555,6 +586,30 @@ function VideoPreviewSettingsPanel({ draft, onChange, error }: { draft: SectionP
           <p className="mt-1.5 text-xs text-secondaryText">
             The preview stops at this point and shows a register button. It works with YouTube, Vimeo and direct video links.
           </p>
+          {directVideo && (
+            <video
+              key={mainUrl}
+              src={mainUrl}
+              preload="metadata"
+              className="hidden"
+              onLoadedMetadata={(event) => {
+                const duration = event.currentTarget.duration;
+                if (Number.isFinite(duration) && duration > 0) {
+                  const rounded = Math.round(duration);
+                  if (preview.detectedDurationSeconds !== rounded || preview.durationUnresolvable) {
+                    onChange({ ...preview, detectedDurationSeconds: rounded, durationUnresolvable: false });
+                  }
+                } else if (!preview.durationUnresolvable) {
+                  onChange({ ...preview, detectedDurationSeconds: null, durationUnresolvable: true });
+                }
+              }}
+              onError={() => {
+                if (!preview.durationUnresolvable || preview.detectedDurationSeconds !== null) {
+                  onChange({ ...preview, detectedDurationSeconds: null, durationUnresolvable: true });
+                }
+              }}
+            />
+          )}
           {!clipWorks && <Notice tone="warning">Your webinar video can&apos;t be limited to a clip. Use a separate short video instead, or the preview won&apos;t be shown.</Notice>}
         </div>
       ) : (

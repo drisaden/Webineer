@@ -8,6 +8,7 @@ export interface SendEmailOptions {
   webinarId?: string;
   recipientEmail: string;
   recipientName: string;
+  replyTo?: string | null;
   templateType: EmailTemplateType;
   variables: Record<string, string>;
   subjectOverride?: string;
@@ -107,6 +108,7 @@ export class DatabaseSmtpEmailProvider implements EmailProvider {
       template: options.templateType,
       to: options.recipientEmail,
       toName: options.recipientName,
+      replyTo: options.replyTo,
       subject,
       html: wrapFragment(fragment, text.split("\n")[0]?.slice(0, 120), footerHtml),
       text,
@@ -136,10 +138,10 @@ let overrideProvider: EmailProvider | null = null;
 const devProvider = new DevelopmentLogEmailProvider();
 const smtpProvider = new DatabaseSmtpEmailProvider();
 
-/** Demo mode logs emails in memory; every other mode uses the SMTP outbox. */
+/** Uses the real database-backed SMTP outbox provider. */
 export function getEmailProvider(): EmailProvider {
   if (overrideProvider) return overrideProvider;
-  return getAuthMode() === "demo" ? devProvider : smtpProvider;
+  return smtpProvider;
 }
 
 export function setEmailProvider(provider: EmailProvider | null) {

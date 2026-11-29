@@ -96,6 +96,8 @@ export const sectionSchemas = {
         source: z.enum(["clip", "custom"]),
         clipPercent: z.number().int().min(5).max(50),
         customUrl: str(1000),
+        detectedDurationSeconds: z.number().nonnegative().nullable().optional(),
+        durationUnresolvable: z.boolean().optional(),
       })
       .optional(),
     phoneField: z.enum(["hidden", "optional", "required"]),

@@ -1,6 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/server/db/prisma";
-import { describeSmtpError, describeSmtpLogin, isPermanentSmtpError, isSmtpAuthError, sendMail, smtpConfig } from "./smtp";
+import { describeSmtpError, describeSmtpLogin, isPermanentSmtpError, isSmtpAuthError, isValidEmailAddress, parseMailboxAddress, sendMail, smtpConfig } from "./smtp";
 
 /**
  * Database-backed email outbox. Every email is logged in `email_logs`; a dedupe key makes the
@@ -19,6 +19,7 @@ export interface QueueEmailInput {
   template: string;
   to: string;
   toName?: string | null;
+  replyTo?: string | null;
   subject: string;
   html: string;
   text: string;
@@ -35,14 +36,17 @@ const validEmail = (e: string) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(e) 
 export async function queueEmail(input: QueueEmailInput): Promise<QueueResult> {
   const db = getPrisma();
   const to = input.to.trim().toLowerCase();
+  const parsedReplyTo = input.replyTo ? parseMailboxAddress(input.replyTo) : null;
+  const replyTo = parsedReplyTo ? (parsedReplyTo.name ? `${parsedReplyTo.name} <${parsedReplyTo.address}>` : parsedReplyTo.address) : null;
   const configured = smtpConfig() !== null;
-  const skipReason = !validEmail(to) ? "Invalid recipient address." : !configured ? "SMTP is not configured." : null;
+  const skipReason = !isValidEmailAddress(input.to) ? "Invalid recipient address." : !configured ? "SMTP is not configured." : null;
   try {
     const row = await db.emailLog.create({
       data: {
         template: input.template.slice(0, 80),
         toEmail: to.slice(0, 254),
         toName: input.toName?.slice(0, 120) ?? null,
+        replyTo,
         subject: input.subject.replace(/[\r\n]+/g, " ").slice(0, 250),
         organizationId: input.organizationId && uuid.test(input.organizationId) ? input.organizationId : null,
         webinarId: input.webinarId && uuid.test(input.webinarId) ? input.webinarId : null,
@@ -104,7 +108,7 @@ export async function deliverEmail(id: string): Promise<DeliveryOutcome> {
     return "failed";
   }
   try {
-    const { messageId } = await sendMail(cfg, { to: row.toEmail, toName: row.toName, subject: row.subject, html: row.bodyHtml ?? "", text: row.bodyText ?? "", messageKey: row.id });
+    const { messageId } = await sendMail(cfg, { to: row.toEmail, toName: row.toName, replyTo: row.replyTo, subject: row.subject, html: row.bodyHtml ?? "", text: row.bodyText ?? "", messageKey: row.id });
     await db.emailLog.update({ where: { id }, data: { status: "SENT", sentAt: new Date(), providerMessageId: messageId, lastError: null, bodyHtml: null, bodyText: null } });
     return "sent";
   } catch (error) {

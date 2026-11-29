@@ -165,7 +165,11 @@ const checks: Record<WorkflowDataSectionKey, Check> = {
       if (preview.source === "custom") {
         if (!preview.customUrl.trim()) issues.push(err("registration", "Add a short preview video, or switch the preview to a clip of the webinar video.", "videoPreview"));
         else if (!clipPreviewSupported(preview.customUrl)) issues.push(err("registration", "The preview video must be a YouTube, Vimeo or direct video (https) link.", "videoPreview"));
-      } else if (config.integrations.video.url.trim() && !clipPreviewSupported(config.integrations.video.url)) {
+      } else if (!config.integrations.video.url.trim()) {
+        issues.push(err("registration", "Add a webinar video URL in Integrations (or switch to a separate preview video) so the preview duration can be detected.", "videoPreview"));
+      } else if (preview.durationUnresolvable) {
+        issues.push(err("registration", "Video duration could not be detected for this URL. Check that the video is accessible, or switch to a separate preview video.", "videoPreview"));
+      } else if (!clipPreviewSupported(config.integrations.video.url)) {
         issues.push(warn("registration", "A clip preview needs a YouTube, Vimeo or direct video link as the webinar video. Use a separate short preview video instead, or the preview won't be shown.", "videoPreview"));
       }
     }

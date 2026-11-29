@@ -36,8 +36,8 @@ export interface RateLimitResult {
 
 /** Shared limiter: one atomic upsert per check. Keys are hashed (no emails/IPs stored). */
 export async function checkRateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
-  const [{ getAuthMode }, { isDatabaseConfigured, getPrisma }] = await Promise.all([import("@/lib/supabase/config"), import("@/server/db/prisma")]);
-  if (getAuthMode() === "demo" || !isDatabaseConfigured()) return rateLimit(key, limit, windowMs);
+  const { isDatabaseConfigured, getPrisma } = await import("@/server/db/prisma");
+  if (!isDatabaseConfigured()) return rateLimit(key, limit, windowMs);
   const windowStart = new Date(Math.floor(Date.now() / windowMs) * windowMs);
   const hashed = createHash("sha256").update(key).digest("hex").slice(0, 40);
   try {

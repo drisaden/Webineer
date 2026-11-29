@@ -45,8 +45,6 @@ export async function proxy(request: NextRequest) {
   if (!startsWithAny(path, [...PROTECTED_PAGES, ...PROTECTED_API, ...AUTH_PAGES])) return NextResponse.next();
   const mode = getAuthMode();
 
-  if (mode === "demo") return NextResponse.next();
-
   if (mode === "unconfigured") {
     if (startsWithAny(path, PROTECTED_API)) {
       return NextResponse.json({ error: "Authentication is not configured on this server." }, { status: 503 });
