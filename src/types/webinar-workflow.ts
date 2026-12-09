@@ -117,6 +117,10 @@ export interface VideoPreviewSettings {
   clipPercent: number;
   /** For "custom": https link to a short preview video (uploaded or hosted elsewhere). */
   customUrl: string;
+  /** Detected duration (in seconds) of the source video when available. */
+  detectedDurationSeconds?: number | null;
+  /** True when the browser could not detect duration for a direct video URL. */
+  durationUnresolvable?: boolean;
 }
 
 export interface RegistrationSettings {

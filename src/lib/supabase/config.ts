@@ -6,7 +6,7 @@
  *   Vercel deployment, previews included, so a public URL can never grant the demo admin.
  * - "unconfigured": neither; protected areas are closed.
  */
-export type AuthMode = "supabase" | "demo" | "unconfigured";
+export type AuthMode = "supabase" | "unconfigured";
 
 export interface SupabasePublicConfig {
   url: string;
@@ -23,7 +23,7 @@ export function getSupabasePublicConfig(): SupabasePublicConfig | null {
 
 export function getAuthMode(): AuthMode {
   if (getSupabasePublicConfig()) return "supabase";
-  if (process.env.NEXT_PUBLIC_DEMO_MODE === "true" && !process.env.VERCEL && !process.env.VERCEL_ENV) return "demo";
+  // Demo mode is disabled; authentication requires Supabase configuration.
   return "unconfigured";
 }
 

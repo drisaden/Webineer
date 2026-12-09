@@ -68,7 +68,6 @@ function notConfigured(): AuthFormState {
 export async function signInAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const next = safeNextPath(String(formData.get("next") ?? ""));
   const mode = getAuthMode();
-  if (mode === "demo") redirect(next);
   if (mode !== "supabase") return notConfigured();
 
   const parsed = z.object({ email, password: z.string().min(1, "Enter your password.").max(200) }).safeParse({
@@ -131,7 +130,6 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
 
 export async function signUpAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const mode = getAuthMode();
-  if (mode === "demo") redirect("/dashboard");
   if (mode !== "supabase") return notConfigured();
 
   const parsed = z
@@ -195,7 +193,6 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
 
 export async function requestPasswordResetAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const mode = getAuthMode();
-  if (mode === "demo") return { status: "success", message: "Demo mode: no email is sent." };
   if (mode !== "supabase") return notConfigured();
 
   const parsed = z.object({ email }).safeParse({ email: formData.get("email") });

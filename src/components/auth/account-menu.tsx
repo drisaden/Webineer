@@ -68,7 +68,6 @@ export function AccountMenu() {
           <div className="border-b border-border px-3 pb-3 pt-2">
             <p className="truncate text-sm font-medium text-primaryText">{viewer.name}</p>
             <p className="truncate text-xs text-secondaryText">{viewer.email}</p>
-            {viewer.mode === "demo" && <p className="mt-1 text-[11px] text-[#8A5A0E]">Local demo mode</p>}
           </div>
           {viewer.organizations.length > 0 && (
             <div className="border-b border-border py-2">
@@ -79,7 +78,7 @@ export function AccountMenu() {
                   type="button"
                   role="menuitemradio"
                   aria-checked={org.id === viewer.organizationId}
-                  disabled={viewer.mode === "demo" || switching !== null}
+                  disabled={switching !== null}
                   onClick={() => switchTo(org.id)}
                   className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-primaryText hover:bg-[#F7F9FC] disabled:cursor-default"
                 >

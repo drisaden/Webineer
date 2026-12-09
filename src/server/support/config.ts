@@ -8,9 +8,10 @@ export interface SupportContact {
 const clean = (v: string | undefined) => v?.trim() || "";
 
 function addressOf(value: string): string | null {
+  if (/[\x00-\x1f\x7f]/.test(value)) return null;
   const m = value.match(/<([^>]+)>/);
   const candidate = (m ? m[1] : value).trim();
-  return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(candidate) ? candidate : null;
+  return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(candidate) && candidate.length <= 254 ? candidate : null;
 }
 
 export function supportContact(env: Record<string, string | undefined> = process.env): SupportContact {

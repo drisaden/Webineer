@@ -13,7 +13,7 @@ import { analyticsService } from "@/services/analytics-service";
  * computed from the active workspace's own records.
  */
 
-export const isDemoMode = () => getAuthMode() === "demo";
+export const isDemoMode = () => false;
 
 async function orgId(): Promise<string | null> {
   const user = await getCurrentUser();
@@ -90,8 +90,7 @@ export async function getAudienceGroups<T extends { name: string; count: number;
   ];
 }
 
-export async function getIntegrationStatuses<T extends { category: string; name: string; status: string; description: string }>(demo: T[]): Promise<{ category: string; name: string; status: string; description: string }[]> {
-  if (isDemoMode()) return demo;
+export async function getIntegrationStatuses<T extends { category: string; name: string; status: string; description: string }>(_unused: T[] = []): Promise<{ category: string; name: string; status: string; description: string }[]> {
   const flw = flutterwaveConfig();
   const smtp = smtpConfig();
   return [

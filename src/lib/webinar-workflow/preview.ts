@@ -54,6 +54,22 @@ export function clampPreviewPercent(value: number): number {
   return Math.min(PREVIEW_PERCENT_MAX, Math.max(PREVIEW_PERCENT_MIN, Math.round(value)));
 }
 
+/** Calculate playback limit in seconds: video duration * (percentage / 100). */
+export function calculatePreviewLimitSeconds(durationSeconds: number, percent: number): number | null {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return null;
+  if (!Number.isFinite(percent) || percent <= 0) return null;
+  const effectivePercent = percent >= 100 ? 100 : clampPreviewPercent(percent);
+  return durationSeconds * (effectivePercent / 100);
+}
+
+export function formatPreviewDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const total = Math.round(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
 /** Whether "play the first N%" can work for the webinar's own video (it needs a player we can stop). */
 export function clipPreviewSupported(videoUrl: string): boolean {
   return playable(videoUrl, 10) !== null;

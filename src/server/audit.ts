@@ -23,7 +23,6 @@ export async function audit(entry: {
   targetId?: string;
   metadata?: Record<string, unknown>;
 }) {
-  if (getAuthMode() === "demo") return;
   const uuid = /^[0-9a-f-]{36}$/i;
   try {
     const ctx = await requestContext();

@@ -13,12 +13,12 @@ export default async function LandingPagesPage() {
   return (
     <DashboardShell title="Landing Pages">
       <div className="space-y-5">
-        <div className="flex items-center justify-between gap-3 rounded-[1.5rem] border border-border bg-white p-4 shadow-soft">
+        <div className="flex flex-col gap-4 rounded-[1.5rem] border border-border bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm text-secondaryText">Registration experience builder</p>
             <h2 className="mt-1 text-xl font-semibold text-primaryText">Brand your webinar pages before launch</h2>
           </div>
-          <Button asChild>
+          <Button asChild className="min-h-11 w-full shrink-0 sm:min-h-10 sm:w-auto">
             <Link href="/dashboard/webinars/new">Create new webinar</Link>
           </Button>
         </div>

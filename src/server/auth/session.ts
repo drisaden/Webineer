@@ -151,7 +151,6 @@ const ROLE_MAP: Record<OrgRole, WorkspaceRole> = { OWNER: "owner", ADMIN: "admin
  */
 export async function getCurrentAppUser(): Promise<AppUser | null> {
   const mode = getAuthMode();
-  if (mode === "demo") return mockUser;
   if (mode !== "supabase") return null;
   const app = await getAppSession();
   if (!app) return null;
@@ -169,7 +168,6 @@ export async function getCurrentAppUser(): Promise<AppUser | null> {
 /** Header/sidebar display data; works in every auth mode. */
 export async function getViewerSummary(): Promise<{ name: string; email: string; organizationName: string; mode: string } | null> {
   const mode = getAuthMode();
-  if (mode === "demo") return { name: mockUser.name, email: mockUser.email, organizationName: mockWorkspace.name, mode };
   const app = mode === "supabase" ? await getAppSession() : null;
   if (!app) return null;
   return { name: app.profile.name || app.profile.email, email: app.profile.email, organizationName: app.organization.name, mode };

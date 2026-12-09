@@ -1,6 +1,4 @@
-import { getAuthMode } from "@/lib/supabase/config";
 import { isDatabaseConfigured } from "@/server/db/prisma";
-import { mockStore } from "./mock-store";
 import { prismaStore } from "./prisma-store";
 import type { WebinarStore } from "./types";
 
@@ -32,6 +30,5 @@ const unconfiguredStore: WebinarStore = new Proxy({ kind: "prisma" } as unknown 
  * - Everything else → Supabase PostgreSQL via Prisma. There is no silent fallback to mock data.
  */
 export function getStore(): WebinarStore {
-  if (getAuthMode() === "demo") return mockStore;
   return isDatabaseConfigured() ? prismaStore : unconfiguredStore;
 }
