@@ -13,7 +13,7 @@ export default async function LandingPagesPage() {
   return (
     <DashboardShell title="Landing Pages">
       <div className="space-y-5">
-        <div className="flex flex-col gap-4 rounded-[1.5rem] border border-border bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap flex-col gap-4 rounded-[1.5rem] border border-border bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm text-secondaryText">Registration experience builder</p>
             <h2 className="mt-1 text-xl font-semibold text-primaryText">Brand your webinar pages before launch</h2>
@@ -50,8 +50,12 @@ export default async function LandingPagesPage() {
                 </p>
               </div>
 
-              <Link href={`/dashboard/webinars/${webinar.id}/landing-page`} className="tap mt-3 gap-2 text-sm font-medium text-[#17294B] md:mt-5">
-                Design page <ArrowRight className="h-4 w-4" />
+              <Link
+                href={`/dashboard/webinars/${webinar.id}/landing-page`}
+                className="tap mt-3 inline-flex items-center gap-2 text-sm font-medium text-[#17294B] md:mt-5"
+              >
+                Design page
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
             </div>
           ))}
