@@ -1,6 +1,10 @@
 "use client";
 
+<<<<<<< HEAD
 import { useState } from "react";
+=======
+import { useEffect, useState } from "react";
+>>>>>>> 64af568cd7d091ba386dde871e642b3ce89d7367
 import { AlertTriangle, CheckCircle2, ExternalLink, Eye, Loader2, Pencil, Rocket, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -17,8 +21,18 @@ const MODE_LABEL = { right_now: "Right now", schedule_later: "Schedule for later
 
 export function FinishSection({ draft, goTo, context, evaluation, onSaveDraft, onPublish, saving, publishing, publishError, justPublished }: FinishProps) {
   const published = context.status !== "draft";
+<<<<<<< HEAD
   const [dismissedModal, setDismissedModal] = useState(false);
   const modalOpen = Boolean(justPublished && published && !dismissedModal);
+=======
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (justPublished && published) {
+      setModalOpen(true);
+    }
+  }, [justPublished, published]);
+>>>>>>> 64af568cd7d091ba386dde871e642b3ce89d7367
   const d = draft;
   const sessions = resolveSessions(d.schedules).filter((s) => s.status !== "cancelled");
   const yes = (v: boolean) => (v ? "On" : "Off");
@@ -94,7 +108,11 @@ export function FinishSection({ draft, goTo, context, evaluation, onSaveDraft, o
     <div className="space-y-5">
       <PostPublishModal
         open={modalOpen}
+<<<<<<< HEAD
         onClose={() => setDismissedModal(true)}
+=======
+        onClose={() => setModalOpen(false)}
+>>>>>>> 64af568cd7d091ba386dde871e642b3ce89d7367
         title={d.configuration.title}
         status={context.status}
         webinarId={context.webinarId}

@@ -30,8 +30,13 @@ export function PostPublishModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [shortUrl, setShortUrl] = useState<string>("");
+<<<<<<< HEAD
   const [shortError, setShortError] = useState<string | null>(null);
   const shortLoading = Boolean(open && webinarId && !shortUrl && !shortError);
+=======
+  const [shortLoading, setShortLoading] = useState(false);
+  const [shortError, setShortError] = useState<string | null>(null);
+>>>>>>> 64af568cd7d091ba386dde871e642b3ce89d7367
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [copiedFallback, setCopiedFallback] = useState(false);
 
@@ -65,6 +70,11 @@ export function PostPublishModal({
   useEffect(() => {
     if (!open || !webinarId || shortUrl) return;
     let cancelled = false;
+<<<<<<< HEAD
+=======
+    setShortLoading(true);
+    setShortError(null);
+>>>>>>> 64af568cd7d091ba386dde871e642b3ce89d7367
     fetch(`/api/webinars/${webinarId}/short-link`, { method: "POST" })
       .then(async (res) => {
         const body = (await res.json().catch(() => ({}))) as { link?: { url?: string }; error?: string };
@@ -73,11 +83,20 @@ export function PostPublishModal({
           setShortError(body.error ?? "Short link is unavailable right now.");
           return;
         }
+<<<<<<< HEAD
         setShortError(null);
+=======
+>>>>>>> 64af568cd7d091ba386dde871e642b3ce89d7367
         setShortUrl(body.link.url);
       })
       .catch(() => {
         if (!cancelled) setShortError("Short link is unavailable right now.");
+<<<<<<< HEAD
+=======
+      })
+      .finally(() => {
+        if (!cancelled) setShortLoading(false);
+>>>>>>> 64af568cd7d091ba386dde871e642b3ce89d7367
       });
     return () => {
       cancelled = true;
