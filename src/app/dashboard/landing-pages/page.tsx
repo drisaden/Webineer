@@ -52,7 +52,7 @@ export default async function LandingPagesPage() {
 
               <Link  href={`/dashboard/webinars/${webinar.id}/landing-page`} className="tap mt-3 inline-flex items-center gap-2 text-sm font-medium text-[#17294B] md:mt-5"
               >
-                Design page <ArrowRight className="h-3 w-3 pl-0 shrink-0" />
+                Design page <ArrowRight className="pl-0 pt-1 h-4 w-4 pl-0 shrink-0" />
               </Link>
             </div>
           ))}
